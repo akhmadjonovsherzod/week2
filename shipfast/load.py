@@ -22,6 +22,44 @@ CREATE TABLE IF NOT EXISTS shipfast.shipments (
 """
 
 
+UPSERT = """
+INSERT INTO shipfast.shipments (
+    shipment_id, customer_phone, carrier_code, origin_city, dest_city,
+    created_at, promised_date, weight_kg, cost, currency, status, updated_at
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (shipment_id) DO UPDATE SET
+    customer_phone = EXCLUDED.customer_phone,
+    carrier_code = EXCLUDED.carrier_code,
+    origin_city = EXCLUDED.origin_city,
+    dest_city = EXCLUDED.dest_city,
+    created_at = EXCLUDED.created_at,
+    promised_date = EXCLUDED.promised_date,
+    weight_kg = EXCLUDED.weight_kg,
+    cost = EXCLUDED.cost,
+    currency = EXCLUDED.currency,
+    status = EXCLUDED.status,
+    updated_at = EXCLUDED.updated_at
+WHERE EXCLUDED.updated_at > shipfast.shipments.updated_at
+"""
+
+
 def load_shipments(clean, dsn: str) -> None:
-    """T9. Create the table if needed and upsert `clean` (re-running must not duplicate; older data never wins)."""
-    raise NotImplementedError
+    with psycopg.connect(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(DDL)
+            for _, row in clean.iterrows():
+                cur.execute(UPSERT, (
+                    row["shipment_id"],
+                    row["customer_phone"],
+                    row["carrier_code"],
+                    row["origin_city"],
+                    row["dest_city"],
+                    row["created_at"],
+                    row["promised_date"],
+                    row["weight_kg"],
+                    row["cost"],
+                    row["currency"],
+                    row["status"],
+                    row["updated_at"],
+                ))
+        conn.commit()
